@@ -158,6 +158,9 @@ $$(PL_PROJ_$1): $$(BSP_TARGET_$1)
 	echo 'CONFIG_opencl-headers-dev=y' >> $$(PL_ROOTFS_CONFIG_$1)
 	echo 'CONFIG_opencl-clhpp-dev=y' >> $$(PL_ROOTFS_CONFIG_$1)
 	petalinux-config --silentconfig -p $$(PL_PROJ_$1)
+	echo 'DL_DIR = "/home/pynq/shared-dl"' >> $$(PL_PROJ_$1)/build/conf/plnxtool.conf
+	echo 'BB_NUMBER_THREADS = "4"' >> $$(PL_PROJ_$1)/build/conf/local.conf
+	echo 'PARALLEL_MAKE = "-j 4"' >> $$(PL_PROJ_$1)/build/conf/local.conf
 
 $$(BOOT_ROOT_$1)/BOOT.BIN : $$(BOOT_DEPENDS_$1) $$(BOOT_BITSTREAM_$1) | $$(BOOT_ROOT_$1)
 	cd $$(BOOT_ROOT_$1) && petalinux-package --boot --fpga $$(BITSTREAM_ABS_$1) --u-boot -p $$(PL_PROJ_$1) --force
