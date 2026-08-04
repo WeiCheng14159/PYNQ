@@ -157,7 +157,13 @@ $$(PL_PROJ_$1): $$(BSP_TARGET_$1)
 	echo 'CONFIG_zocl=y' >> $$(PL_ROOTFS_CONFIG_$1)
 	echo 'CONFIG_opencl-headers-dev=y' >> $$(PL_ROOTFS_CONFIG_$1)
 	echo 'CONFIG_opencl-clhpp-dev=y' >> $$(PL_ROOTFS_CONFIG_$1)
-	petalinux-config --silentconfig -p $$(PL_PROJ_$1)
+	# meta-pynq's device-tree.bbappend reads PYNQ_BOARDNAME out of BB_ORIGENV and
+	# marks do_configure[vardepsexclude] = "BB_ORIGENV", so the board name is not
+	# part of the task signature. Whichever invocation runs do_configure FIRST
+	# wins permanently. petalinux-config triggers it, so it needs PL_ENV too --
+	# without it the device tree ends up with chosen/pynq_board = "None" and no
+	# later build can correct it.
+	$$(PL_ENV_$1) petalinux-config --silentconfig -p $$(PL_PROJ_$1)
 	echo 'DL_DIR = "/home/pynq/shared-dl"' >> $$(PL_PROJ_$1)/build/conf/plnxtool.conf
 	echo 'BB_NUMBER_THREADS = "4"' >> $$(PL_PROJ_$1)/build/conf/local.conf
 	echo 'PARALLEL_MAKE = "-j 4"' >> $$(PL_PROJ_$1)/build/conf/local.conf
