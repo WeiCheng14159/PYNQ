@@ -5,6 +5,9 @@ set -e
 set -x
 
 
+# xlsclients (x11-utils) is required by XRT's build.sh workspace check
+apt-get update -q && apt-get install -y --no-install-recommends x11-utils
+
 # build and install
 cd /root
 mkdir xrt-git
