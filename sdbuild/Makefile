@@ -176,7 +176,16 @@ $$(PL_PROJ_$1): $$(BSP_TARGET_$1)
 	echo 'CONFIG_zocl=y' >> $$(PL_ROOTFS_CONFIG_$1)
 	echo 'CONFIG_opencl-headers-dev=y' >> $$(PL_ROOTFS_CONFIG_$1)
 	echo 'CONFIG_opencl-clhpp-dev=y' >> $$(PL_ROOTFS_CONFIG_$1)
-	petalinux-config --silentconfig -p $$(PL_PROJ_$1)
+	# meta-pynq's device-tree.bbappend reads PYNQ_BOARDNAME out of BB_ORIGENV and
+	# marks do_configure[vardepsexclude] = "BB_ORIGENV", so the board name is not
+	# part of the task signature. Whichever invocation runs do_configure FIRST
+	# wins permanently. petalinux-config triggers it, so it needs PL_ENV too --
+	# without it the device tree ends up with chosen/pynq_board = "None" (Python
+	# None stringifies past the recipe's -n guard) and no later build corrects it.
+	$$(PL_ENV_$1) petalinux-config --silentconfig -p $$(PL_PROJ_$1)
+	echo 'DL_DIR = "/home/pynq/shared-dl"' >> $$(PL_PROJ_$1)/build/conf/plnxtool.conf
+	echo 'BB_NUMBER_THREADS = "4"' >> $$(PL_PROJ_$1)/build/conf/local.conf
+	echo 'PARALLEL_MAKE = "-j 4"' >> $$(PL_PROJ_$1)/build/conf/local.conf
 
 $$(BOOT_ROOT_$1)/BOOT.BIN : $$(BOOT_DEPENDS_$1) $$(BOOT_BITSTREAM_$1) | $$(BOOT_ROOT_$1)
 	cd $$(BOOT_ROOT_$1) && petalinux-package --boot --fpga $$(BITSTREAM_ABS_$1) --u-boot -p $$(PL_PROJ_$1) --force
@@ -263,7 +272,11 @@ $$(IMAGE_$1) : $$(ROOT_$1) $$(BOOT_FILES_$1)
 	sudo rm -rf $$(STAGING_$1)
 	mkdir $$(STAGING_$1)
 	cp $$(BOOT_FILES_$1) $$(STAGING_$1)
-	(cd $$(PL_PROJ_$1) && petalinux-package --wic --images-dir "$$(STAGING_$1)" --bootfiles "$$(notdir $$(BOOT_FILES_$1))" -c $$< --outdir $$(IMAGE_ROOT) --wks  $$(CURDIR)/boot/image.wks --extra-bootfiles "$$(EXTRA_BOOT_$1)/*:.") && mv $$(IMAGE_ROOT)/petalinux-sdimage.wic $$@
+	# wic's filemap needs the FIGETBSZ ioctl, which Docker's overlayfs (backing
+	# /tmp in the build container) does not implement. Keep wic's scratch space
+	# on the bind-mounted ext4 build tree instead.
+	mkdir -p $$(BUILD_ROOT)/wic-tmp
+	(cd $$(PL_PROJ_$1) && TMPDIR=$$(BUILD_ROOT)/wic-tmp petalinux-package --wic --images-dir "$$(STAGING_$1)" --bootfiles "$$(notdir $$(BOOT_FILES_$1))" -c $$< --outdir $$(IMAGE_ROOT) --wks  $$(CURDIR)/boot/image.wks --extra-bootfiles "$$(EXTRA_BOOT_$1)/*:.") && mv $$(IMAGE_ROOT)/petalinux-sdimage.wic $$@
 
 
 SDX_DIR_$1 := $$(SDX_ROOT)/$1/sw
