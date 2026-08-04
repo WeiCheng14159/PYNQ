@@ -161,6 +161,14 @@ $$(PL_PROJ_$1): $$(BSP_TARGET_$1)
 	echo 'DL_DIR = "/home/pynq/shared-dl"' >> $$(PL_PROJ_$1)/build/conf/plnxtool.conf
 	echo 'BB_NUMBER_THREADS = "4"' >> $$(PL_PROJ_$1)/build/conf/local.conf
 	echo 'PARALLEL_MAKE = "-j 4"' >> $$(PL_PROJ_$1)/build/conf/local.conf
+	# acl-native's recursive `make install` intermittently dies with
+	# "read jobs pipe: Resource temporarily unavailable" under GNU make 4.2.1.
+	# Serialising the install step sidesteps the jobserver race. Scope this to
+	# acl only -- setting PARALLEL_MAKEINST globally perturbs the do_install
+	# signature of every recipe, which forces a kernel do_install rerun that
+	# then fails on a missing modules.order.
+	echo 'PARALLEL_MAKEINST_pn-acl-native = "-j 1"' >> $$(PL_PROJ_$1)/build/conf/local.conf
+	echo 'PARALLEL_MAKEINST_pn-acl = "-j 1"' >> $$(PL_PROJ_$1)/build/conf/local.conf
 
 $$(BOOT_ROOT_$1)/BOOT.BIN : $$(BOOT_DEPENDS_$1) $$(BOOT_BITSTREAM_$1) | $$(BOOT_ROOT_$1)
 	cd $$(BOOT_ROOT_$1) && petalinux-package --boot --fpga $$(BITSTREAM_ABS_$1) --u-boot -p $$(PL_PROJ_$1) --force
@@ -247,7 +255,11 @@ $$(IMAGE_$1) : $$(ROOT_$1) $$(BOOT_FILES_$1)
 	sudo rm -rf $$(STAGING_$1)
 	mkdir $$(STAGING_$1)
 	cp $$(BOOT_FILES_$1) $$(STAGING_$1)
-	(cd $$(PL_PROJ_$1) && petalinux-package --wic --images-dir "$$(STAGING_$1)" --bootfiles "$$(notdir $$(BOOT_FILES_$1))" -c $$< --outdir $$(IMAGE_ROOT) --wks  $$(CURDIR)/boot/image.wks --extra-bootfiles "$$(EXTRA_BOOT_$1)/*:.") && mv $$(IMAGE_ROOT)/petalinux-sdimage.wic $$@
+	# wic's filemap needs the FIGETBSZ ioctl, which Docker's overlayfs (backing
+	# /tmp in the build container) does not implement. Keep wic's scratch space
+	# on the bind-mounted ext4 build tree instead.
+	mkdir -p $$(BUILD_ROOT)/wic-tmp
+	(cd $$(PL_PROJ_$1) && TMPDIR=$$(BUILD_ROOT)/wic-tmp petalinux-package --wic --images-dir "$$(STAGING_$1)" --bootfiles "$$(notdir $$(BOOT_FILES_$1))" -c $$< --outdir $$(IMAGE_ROOT) --wks  $$(CURDIR)/boot/image.wks --extra-bootfiles "$$(EXTRA_BOOT_$1)/*:.") && mv $$(IMAGE_ROOT)/petalinux-sdimage.wic $$@
 
 
 SDX_DIR_$1 := $$(SDX_ROOT)/$1/sw
