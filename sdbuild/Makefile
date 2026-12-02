@@ -179,7 +179,18 @@ $$(PL_PROJ_$1): $$(BSP_TARGET_$1)
 		echo 'CONFIG_SUBSYSTEM_REMOVE_PL_DTB=y' >> $$(PL_CONFIG_$1) ;\
 	fi
 
-	petalinux-config --silentconfig -p $$(PL_PROJ_$1)
+	# meta-pynq's device-tree.bbappend reads PYNQ_BOARDNAME out of BB_ORIGENV and
+	# marks do_configure[vardepsexclude] = "BB_ORIGENV", so the board name is not
+	# part of the task signature. Whichever invocation runs do_configure FIRST
+	# wins permanently. petalinux-config triggers it, so it needs PL_ENV too --
+	# without it the device tree ends up with chosen/pynq_board = "None" (Python
+	# None stringifies past the recipe's -n guard) and no later build corrects it.
+	$$(PL_ENV_$1) petalinux-config --silentconfig -p $$(PL_PROJ_$1)
+	# Share the bitbake download cache across boards and container rebuilds, and
+	# cap parallelism so a build does not saturate the host.
+	echo 'DL_DIR = "/home/pynq/shared-dl"' >> $$(PL_PROJ_$1)/project-spec/meta-user/conf/petalinuxbsp.conf
+	echo 'BB_NUMBER_THREADS = "4"' >> $$(PL_PROJ_$1)/project-spec/meta-user/conf/petalinuxbsp.conf
+	echo 'PARALLEL_MAKE = "-j 4"' >> $$(PL_PROJ_$1)/project-spec/meta-user/conf/petalinuxbsp.conf
 
 	echo 'CONFIG_xrt' >> $$(PL_USER_ROOTFS_CONFIG_$1)
 	echo 'CONFIG_xrt-dev' >> $$(PL_USER_ROOTFS_CONFIG_$1)
@@ -305,7 +316,11 @@ $$(IMAGE_$1) : $$(ROOT_$1) $$(BOOT_FILES_$1)
 
 	# PLNX 2024.1 bug - wic call will error out due to issue seen in link below ... 
 	# https://discuss.pynq.io/t/error-then-building-pynq-for-microzed-board/7252/6
-	-cd $$(PL_PROJ_$1) && petalinux-package wic --images-dir "$$(STAGING_$1)" --bootfiles "$$(notdir $$(BOOT_FILES_$1))" -c $$< --outdir $$(IMAGE_ROOT) --wks $$(CURDIR)/boot/image.wks --extra-bootfiles "$$(EXTRA_BOOT_$1)/*:."
+	# wic's filemap needs the FIGETBSZ ioctl, which Docker's overlayfs (backing
+	# /tmp in the build container) does not implement. Keep wic's scratch space
+	# on the bind-mounted ext4 build tree instead.
+	mkdir -p $$(BUILD_ROOT)/wic-tmp
+	-cd $$(PL_PROJ_$1) && TMPDIR=$$(BUILD_ROOT)/wic-tmp petalinux-package wic --images-dir "$$(STAGING_$1)" --bootfiles "$$(notdir $$(BOOT_FILES_$1))" -c $$< --outdir $$(IMAGE_ROOT) --wks $$(CURDIR)/boot/image.wks --extra-bootfiles "$$(EXTRA_BOOT_$1)/*:."
 	mv $$(PL_PROJ_$1)/build/wic/wic-tmp/image-*.direct $$@
 
 
