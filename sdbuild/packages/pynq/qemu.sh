@@ -14,8 +14,11 @@ cd /home/xilinx
 mkdir -p jupyter_notebooks
 
 # clone and then install extra packages
-python3 -m pip install --upgrade git+https://github.com/Xilinx/PYNQ-Metadata.git
-python3 -m pip install --upgrade git+https://github.com/Xilinx/PYNQ-Utils.git
+# Pinned to the commits AMD's v3.1.1 images were built with (PYNQ-Metadata
+# 0.1.8, which itself pins pydantic 1.9.1; PYNQ-Utils 0.1.1). The unpinned
+# default branches have since moved to releases that pull in pydantic 2.
+python3 -m pip install --upgrade git+https://github.com/Xilinx/PYNQ-Metadata.git@1aa8e06d52091178d87e5a68a8f4dea0d36f961b
+python3 -m pip install --upgrade git+https://github.com/Xilinx/PYNQ-Utils.git@2c0e0283acb3ddcb3d4092ac8cc5813a78c73b70
 
 cd pynq_git
 python3 -m pip install --upgrade setuptools==59.6.0 
