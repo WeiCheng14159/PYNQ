@@ -14,8 +14,12 @@ cd /home/xilinx
 mkdir -p jupyter_notebooks
 
 # clone and then install extra packages
-python3 -m pip install --upgrade git+https://github.com/Xilinx/PYNQ-Metadata.git
-python3	-m pip install --upgrade git+https://github.com/Xilinx/PYNQ-Utils.git
+# Pinned to the commits current at the PYNQ v3.0.1 release (2022-10-21), the
+# same versions as in the v3.0.1 prebuilt rootfs (PYNQ-Metadata 0.3.1,
+# PYNQ-Utils 0.1.0). The unpinned default branches have since moved to
+# releases that pull in pydantic 2.
+python3 -m pip install --upgrade git+https://github.com/Xilinx/PYNQ-Metadata.git@146fb7a641887da9995375512eecd47f5b235c1e
+python3 -m pip install --upgrade git+https://github.com/Xilinx/PYNQ-Utils.git@7bbd7def5f40929c1d9ee5d7d26260ecdb21976d
 
 cd pynq_git
 BOARD=${PYNQ_BOARD} PYNQ_JUPYTER_NOTEBOOKS=${PYNQ_JUPYTER_NOTEBOOKS} \
