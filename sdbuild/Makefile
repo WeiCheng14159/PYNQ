@@ -167,14 +167,16 @@ $$(PL_PROJ_$1): $$(BSP_TARGET_$1)
 	echo 'DL_DIR = "/home/pynq/shared-dl"' >> $$(PL_PROJ_$1)/build/conf/plnxtool.conf
 	echo 'BB_NUMBER_THREADS = "4"' >> $$(PL_PROJ_$1)/build/conf/local.conf
 	echo 'PARALLEL_MAKE = "-j 4"' >> $$(PL_PROJ_$1)/build/conf/local.conf
-	# acl-native's recursive `make install` intermittently dies with
-	# "read jobs pipe: Resource temporarily unavailable" under GNU make 4.2.1.
-	# Serialising the install step sidesteps the jobserver race. Scope this to
-	# acl only -- setting PARALLEL_MAKEINST globally perturbs the do_install
-	# signature of every recipe, which forces a kernel do_install rerun that
-	# then fails on a missing modules.order.
+	# acl's and attr's recursive `make install` (native and target alike)
+	# intermittently dies with "read jobs pipe: Resource temporarily unavailable"
+	# under GNU make 4.2.1. Serialising the install step sidesteps the jobserver
+	# race. Scope this to those recipes only -- setting PARALLEL_MAKEINST globally
+	# perturbs the do_install signature of every recipe, which forces a kernel
+	# do_install rerun that then fails on a missing modules.order.
 	echo 'PARALLEL_MAKEINST_pn-acl-native = "-j 1"' >> $$(PL_PROJ_$1)/build/conf/local.conf
 	echo 'PARALLEL_MAKEINST_pn-acl = "-j 1"' >> $$(PL_PROJ_$1)/build/conf/local.conf
+	echo 'PARALLEL_MAKEINST_pn-attr-native = "-j 1"' >> $$(PL_PROJ_$1)/build/conf/local.conf
+	echo 'PARALLEL_MAKEINST_pn-attr = "-j 1"' >> $$(PL_PROJ_$1)/build/conf/local.conf
 
 $$(BOOT_ROOT_$1)/BOOT.BIN : $$(BOOT_DEPENDS_$1) $$(BOOT_BITSTREAM_$1) | $$(BOOT_ROOT_$1)
 	cd $$(BOOT_ROOT_$1) && petalinux-package --boot --fpga $$(BITSTREAM_ABS_$1) --u-boot -p $$(PL_PROJ_$1) --force
