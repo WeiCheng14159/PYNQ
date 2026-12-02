@@ -475,7 +475,10 @@ endif
 endif
 
 	vivado -version | fgrep ${KERNEL_VERSION}
-	vitis -version | fgrep ${KERNEL_VERSION}
+	# Vitis 2024.1's launcher rejects -version and prints nothing for -v, so
+	# check the version of the Vitis install that settings64.sh selected.
+	echo "$${XILINX_VITIS}" | fgrep ${KERNEL_VERSION}
+	which vitis
 	which petalinux-config
 	which arm-linux-gnueabihf-gcc
 	which microblaze-xilinx-elf-gcc
