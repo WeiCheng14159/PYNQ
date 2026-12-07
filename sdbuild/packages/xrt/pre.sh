@@ -8,7 +8,11 @@ script_dir="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 
 sudo cp -f $script_dir/xrt_setup.sh $target/etc/profile.d
 cd $BUILD_ROOT/${PYNQ_BOARD}/petalinux_project
-petalinux-build -c zocl
+# meta-pynq's device-tree.bbappend reads PYNQ_BOARDNAME and FPGA_MANAGER from
+# the environment. Without them this build regenerates the device tree with
+# pynq_board = "None" and FPGA-manager mode off, and that dtb then ends up in
+# the next image.ub, so pass them as every other petalinux-build call does.
+PYNQ_BOARDNAME=${PYNQ_BOARD} FPGA_MANAGER=${FPGA_MANAGER} petalinux-build -c zocl
 sudo cp -rf $BUILD_ROOT/${PYNQ_BOARD}/petalinux_project/build/tmp/sysroots-components/*/zocl/usr $target
 sudo cp -rf $BUILD_ROOT/${PYNQ_BOARD}/petalinux_project/build/tmp/sysroots-components/*/zocl/lib $target/usr/
 
